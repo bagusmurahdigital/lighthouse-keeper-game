@@ -1,0 +1,502 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Lighthouse Keeper's Last Letter</title>
+<link rel="icon" href="data:,">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0d1526; }
+  body { display: flex; align-items: center; justify-content: center; font-family: Georgia, 'Times New Roman', serif; }
+  #stage { position: relative; width: 1280px; height: 720px; flex: none; background: #1b2740;
+    transform-origin: center center; box-shadow: 0 0 60px rgba(0,0,0,.6); overflow: hidden; }
+  /* ---------- HUD ---------- */
+  #hud { position: absolute; left: 0; right: 0; top: 0; height: 46px; display: flex; align-items: center;
+    gap: 14px; padding: 0 16px; background: linear-gradient(#2a2118, #241c14); color: #f3e2b8;
+    border-bottom: 2px solid #6b4f2a; z-index: 30; }
+  #hud h1 { font-size: 19px; margin: 0; letter-spacing: .5px; font-weight: 700; white-space: nowrap; }
+  #hud .sub { font-size: 12px; color: #c9a86a; font-style: italic; white-space: nowrap; }
+  #hud .spacer { flex: 1; }
+  #hud .stat { font-size: 13px; color: #f3e2b8; background: #3a2d1c; border: 1px solid #6b4f2a;
+    border-radius: 12px; padding: 3px 10px; white-space: nowrap; }
+  #hud button { font-family: inherit; font-size: 13px; cursor: pointer; color: #f3e2b8; background: #3a2d1c;
+    border: 1px solid #6b4f2a; border-radius: 12px; padding: 4px 11px; }
+  #hud button:hover, #hud button:focus-visible { background: #54401f; outline: 2px solid #ffd97a; }
+  /* ---------- Scene ---------- */
+  #scene { position: absolute; left: 0; top: 46px; width: 1280px; height: 506px; overflow: hidden; }
+  #scene svg.bg { position: absolute; inset: 0; width: 1280px; height: 506px; display: block; }
+  #beam { opacity: 0; transition: opacity 1.2s ease; }
+  #scene.lit #beam { opacity: .95; }
+  #scene.lit #lampGlow { opacity: .9; }
+  #scene.lit #lampCore { opacity: 1; }
+  #lampGlow { opacity: 0; transition: opacity 1.2s ease; }
+  #fireGlow { animation: flick 2.2s ease-in-out infinite alternate; }
+  @keyframes flick { from { opacity: .25; } to { opacity: .6; } }
+  /* hotspots */
+  .hotspot { position: absolute; background: transparent; border: none; cursor: pointer; padding: 0; z-index: 12; }
+  .hotspot .ring { position: absolute; inset: 0; border-radius: 50%; border: 3px solid #ffd97a;
+    box-shadow: 0 0 0 4px rgba(255,217,122,.25), 0 0 22px rgba(255,217,122,.8);
+    animation: pulse 1.6s ease-in-out infinite; }
+  @keyframes pulse { 0%,100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.12); opacity: .75; } }
+  .hotspot .tag { position: absolute; left: 50%; bottom: calc(100% + 8px); transform: translateX(-50%);
+    background: rgba(20,14,8,.92); color: #ffe9ad; font-size: 13px; font-family: Georgia, serif;
+    padding: 4px 10px; border-radius: 8px; border: 1px solid #8a6a35; white-space: nowrap;
+    opacity: 0; transition: opacity .15s; pointer-events: none; }
+  .hotspot:hover .tag, .hotspot:focus-visible .tag { opacity: 1; }
+  .hotspot:focus-visible { outline: 3px solid #fff2c4; outline-offset: 4px; border-radius: 50%; }
+  .hotspot.done .ring { border-color: #9fd6a4; box-shadow: 0 0 0 4px rgba(159,214,164,.25), 0 0 14px rgba(159,214,164,.6); animation: none; }
+  .hotspot.ready .ring { border-color: #ffe27a; animation: pulse .8s ease-in-out infinite; }
+  .hotspot .key-hint { position: absolute; left: 50%; top: calc(100% + 4px); transform: translateX(-50%);
+    color: #ffe9ad; font-size: 11px; background: rgba(20,14,8,.75); padding: 1px 7px; border-radius: 6px; white-space: nowrap; }
+  /* Mira */
+  #mira { position: absolute; right: 218px; bottom: 118px; width: 120px; height: 230px; z-index: 10; pointer-events: none; }
+  #miraTalk { position: absolute; right: 150px; bottom: 348px; z-index: 11; background: #fff8e2; color: #33240f;
+    border: 2px solid #8a6a35; border-radius: 12px; padding: 6px 12px; font-size: 14px; font-style: italic;
+    max-width: 240px; opacity: 0; transition: opacity .3s; pointer-events: none; }
+  #miraTalk.show { opacity: 1; }
+  /* title banner */
+  #titleCard { position: absolute; left: 50%; top: 18px; transform: translateX(-50%); z-index: 25;
+    background: rgba(24,17,10,.92); border: 2px solid #8a6a35; border-radius: 14px; padding: 12px 22px 10px;
+    text-align: center; color: #f7e7bd; max-width: 640px; }
+  #titleCard h2 { margin: 0 0 4px; font-size: 26px; }
+  #titleCard p { margin: 0 0 8px; font-size: 14px; color: #e8cf96; font-style: italic; }
+  #titleCard button { font-family: inherit; font-size: 15px; font-weight: 700; cursor: pointer; color: #2a1c08;
+    background: #ffd97a; border: none; border-radius: 10px; padding: 7px 20px; }
+  #titleCard button:hover, #titleCard button:focus-visible { background: #ffe9ad; outline: 2px solid #fff; }
+  #titleCard.hidden { display: none; }
+  /* ---------- Dialogue ---------- */
+  #dialogue { position: absolute; left: 0; right: 0; top: 552px; height: 84px; z-index: 20;
+    background: linear-gradient(#fbf3d9, #f3e2b0); border-top: 3px solid #6b4f2a; border-bottom: 3px solid #6b4f2a;
+    display: flex; align-items: center; gap: 14px; padding: 10px 20px; }
+  #portrait { flex: none; width: 58px; height: 58px; border-radius: 50%; border: 3px solid #8a6a35;
+    background: #7a5a34; display: flex; align-items: center; justify-content: center; }
+  #speaker { font-size: 13px; font-weight: 700; color: #7a5a22; text-transform: uppercase; letter-spacing: 1px; }
+  #line { font-size: 18px; color: #2e2110; line-height: 1.35; }
+  #nextHint { margin-left: auto; flex: none; font-size: 12px; color: #7a5a22; font-style: italic; text-align: right; max-width: 220px; }
+  /* ---------- Inventory ---------- */
+  #inventory { position: absolute; left: 0; right: 0; top: 636px; height: 84px; z-index: 20;
+    background: linear-gradient(#2a2118, #1d150c); display: flex; align-items: center; gap: 16px; padding: 0 20px; }
+  #inventory .label { color: #c9a86a; font-size: 13px; text-transform: uppercase; letter-spacing: 2px; }
+  .slot { width: 150px; height: 58px; border: 2px dashed #6b4f2a; border-radius: 10px; display: flex;
+    align-items: center; gap: 10px; padding: 0 12px; color: #8a744e; font-size: 13px; font-style: italic; }
+  .slot.filled { border-style: solid; border-color: #ffd97a; background: #3a2d1c; color: #ffe9ad; font-style: normal; }
+  .slot svg { flex: none; }
+  .slot .iname { font-weight: 700; font-size: 14px; }
+  .slot .idesc { font-size: 11px; color: #c9a86a; }
+  #objective { margin-left: auto; color: #e8cf96; font-size: 14px; font-style: italic; text-align: right; max-width: 420px; }
+  #objective b { color: #ffd97a; }
+  /* ---------- Win overlay ---------- */
+  #winCard { position: absolute; inset: 46px 0 0 0; z-index: 40; display: none; align-items: center; justify-content: center;
+    background: rgba(10,16,34,.55); }
+  #winCard.show { display: flex; }
+  #winCard .box { background: linear-gradient(#fff8e2, #f3e2b0); border: 3px solid #8a6a35; border-radius: 18px;
+    padding: 26px 34px; text-align: center; max-width: 560px; box-shadow: 0 12px 50px rgba(0,0,0,.5); }
+  #winCard h2 { margin: 0 0 8px; font-size: 32px; color: #5a3d12; }
+  #winCard p { margin: 0 0 6px; font-size: 16px; color: #3a2a12; line-height: 1.45; }
+  #winCard .stats { font-size: 14px; color: #7a5a22; margin: 10px 0 16px; }
+  #winCard button { font-family: inherit; font-size: 16px; font-weight: 700; cursor: pointer; color: #fff8e2;
+    background: #5a3d12; border: none; border-radius: 10px; padding: 10px 26px; }
+  #winCard button:hover, #winCard button:focus-visible { background: #7a5a22; outline: 2px solid #ffd97a; }
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="hud">
+    <h1>The Lighthouse Keeper&rsquo;s Last Letter</h1>
+    <span class="sub">a tiny point-and-click mystery</span>
+    <span class="spacer"></span>
+    <span class="stat" id="statClicks">Clicks: 0</span>
+    <span class="stat" id="statTime">Time: 0:00</span>
+    <button id="btnSound" type="button" aria-pressed="true" title="Toggle sound">&#128266; Sound on</button>
+    <button id="btnRestart" type="button" title="Restart the game">&#8635; Restart</button>
+  </div>
+
+  <div id="scene">
+    <!-- Painted scene: keeper's cottage at dusk, all original inline SVG art -->
+    <svg class="bg" viewBox="0 0 1280 506" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <defs>
+        <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#2c3a5e"/><stop offset=".55" stop-color="#e8865a"/>
+          <stop offset=".8" stop-color="#f7b267"/><stop offset="1" stop-color="#f7c98a"/>
+        </linearGradient>
+        <linearGradient id="sea" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#c96f4a"/><stop offset="1" stop-color="#274b6d"/>
+        </linearGradient>
+        <linearGradient id="wall" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#4a3a28"/><stop offset="1" stop-color="#33271a"/>
+        </linearGradient>
+        <linearGradient id="floor" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#6b4a2c"/><stop offset="1" stop-color="#4a3018"/>
+        </linearGradient>
+        <radialGradient id="fireGlowGrad" cx=".5" cy=".5" r=".5">
+          <stop offset="0" stop-color="#ffb347" stop-opacity=".8"/><stop offset="1" stop-color="#ff7b00" stop-opacity="0"/>
+        </radialGradient>
+        <radialGradient id="lampGlowGrad" cx=".5" cy=".5" r=".5">
+          <stop offset="0" stop-color="#fff3b0" stop-opacity=".95"/><stop offset="1" stop-color="#ffd97a" stop-opacity="0"/>
+        </radialGradient>
+        <linearGradient id="beamGrad" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stop-color="#fff8c9" stop-opacity=".95"/><stop offset="1" stop-color="#fff8c9" stop-opacity="0"/>
+        </linearGradient>
+      </defs>
+      <!-- walls and floor -->
+      <rect x="0" y="0" width="1280" height="506" fill="url(#wall)"/>
+      <rect x="0" y="0" width="1280" height="14" fill="#241a10"/>
+      <rect x="0" y="392" width="1280" height="114" fill="url(#floor)"/>
+      <g stroke="#3a2a16" stroke-width="2"><line x1="0" y1="420" x2="1280" y2="420"/><line x1="0" y1="452" x2="1280" y2="452"/><line x1="0" y1="482" x2="1280" y2="482"/></g>
+      <!-- rug -->
+      <ellipse cx="640" cy="470" rx="330" ry="26" fill="#7a2e2e"/>
+      <ellipse cx="640" cy="470" rx="290" ry="20" fill="#a34a3a"/>
+      <ellipse cx="640" cy="470" rx="180" ry="12" fill="#c98a4a"/>
+      <!-- window with the sea and the dark lighthouse -->
+      <g>
+        <rect x="820" y="52" width="330" height="250" rx="10" fill="#1d2c46" stroke="#8a6a35" stroke-width="8"/>
+        <rect x="836" y="68" width="298" height="218" fill="url(#sky)"/>
+        <circle cx="880" cy="100" r="14" fill="#f7e7bd" opacity=".9"/>
+        <path d="M836 210 Q 920 190 985 208 T 1134 204 V286 H836 Z" fill="url(#sea)"/>
+        <path d="M850 232 q20 -8 40 0 t40 0 t40 0 t40 0 t40 0 t40 0" stroke="#f7c98a" stroke-width="2" fill="none" opacity=".5"/>
+        <!-- lighthouse on a rock -->
+        <path d="M1000 286 L1020 286 L1026 200 L994 200 Z" fill="#e8ddc4"/>
+        <path d="M994 200 L1026 200 L1022 178 L998 178 Z" fill="#33302a"/>
+        <path d="M998 178 L1010 160 L1022 178 Z" fill="#7a2e2e"/>
+        <path d="M1000 286 L1020 286 L1018 250 L1002 250 Z" fill="#7a2e2e"/>
+        <path d="M986 286 L1034 286 L1040 268 L980 268 Z" fill="#5a5348"/>
+        <circle id="lampGlow" cx="1010" cy="189" r="42" fill="url(#lampGlowGrad)"/>
+        <circle id="lampCore" cx="1010" cy="189" r="8" fill="#fff8c9" opacity="0"/>
+        <!-- the beam, hidden until the lamp is lit -->
+        <g id="beam"><polygon points="1010,189 836,100 836,240" fill="url(#beamGrad)"/>
+        <polygon points="1010,189 836,150 836,215" fill="#fff8c9" opacity=".55"/></g>
+        <line x1="985" y1="68" x2="985" y2="286" stroke="#8a6a35" stroke-width="6"/>
+        <line x1="836" y1="177" x2="1134" y2="177" stroke="#8a6a35" stroke-width="6"/>
+        <rect x="820" y="302" width="330" height="16" rx="4" fill="#8a6a35"/>
+      </g>
+      <!-- portrait of the old keeper -->
+      <g>
+        <rect x="560" y="60" width="120" height="150" rx="6" fill="#c9a86a" stroke="#6b4f2a" stroke-width="6"/>
+        <rect x="572" y="72" width="96" height="126" fill="#2c4a68"/>
+        <circle cx="620" cy="122" r="26" fill="#e8c49a"/>
+        <path d="M594 122 q26 -30 52 0 l0 -14 q-26 -18 -52 0 Z" fill="#e8e8e8"/>
+        <circle cx="611" cy="120" r="3" fill="#2e2110"/><circle cx="629" cy="120" r="3" fill="#2e2110"/>
+        <path d="M612 138 q8 6 16 0" stroke="#2e2110" stroke-width="2" fill="none"/>
+        <path d="M588 152 q32 -18 64 0 l6 46 h-76 Z" fill="#274b6d"/>
+        <path d="M612 152 l8 10 -8 8 -8 -8 Z" fill="#ffd97a"/>
+        <text x="620" y="228" text-anchor="middle" font-family="Georgia" font-size="12" fill="#e8cf96" font-style="italic">Grandfather Elias</text>
+      </g>
+      <!-- bookshelf -->
+      <g>
+        <rect x="60" y="70" width="210" height="300" rx="6" fill="#5a3d22" stroke="#3a2a16" stroke-width="4"/>
+        <g id="shelfBooks"></g>
+        <rect x="60" y="158" width="210" height="8" fill="#3a2a16"/>
+        <rect x="60" y="248" width="210" height="8" fill="#3a2a16"/>
+        <rect x="60" y="338" width="210" height="8" fill="#3a2a16"/>
+      </g>
+      <!-- desk with drawer -->
+      <g>
+        <rect x="330" y="300" width="300" height="18" rx="4" fill="#7a5a34"/>
+        <rect x="345" y="318" width="120" height="72" fill="#5a3d22" stroke="#3a2a16" stroke-width="3"/>
+        <rect x="345" y="318" width="120" height="34" fill="#6b4a2c" stroke="#3a2a16" stroke-width="2"/>
+        <circle cx="405" cy="335" r="6" fill="#ffd97a"/>
+        <rect x="510" y="318" width="120" height="72" fill="#5a3d22" stroke="#3a2a16" stroke-width="3"/>
+        <rect x="340" y="390" width="12" height="18" fill="#3a2a16"/><rect x="606" y="390" width="12" height="18" fill="#3a2a16"/>
+        <!-- inkwell, quill, letter on the desk -->
+        <rect x="360" y="282" width="34" height="18" rx="3" fill="#2e2110"/>
+        <path d="M396 282 q26 -22 44 -26" stroke="#e8e8e8" stroke-width="3" fill="none"/>
+        <rect x="440" y="284" width="90" height="16" rx="2" fill="#f7ecd0" transform="rotate(-3 485 292)"/>
+        <circle cx="560" cy="288" r="9" fill="#7a2e2e"/>
+      </g>
+      <!-- fireplace -->
+      <g>
+        <rect x="1180" y="240" width="100" height="152" fill="#6b5a4a"/>
+        <rect x="1196" y="280" width="68" height="112" fill="#1d150c"/>
+        <ellipse id="fireGlow" cx="1230" cy="330" rx="46" ry="52" fill="url(#fireGlowGrad)"/>
+        <path d="M1212 392 q-6 -26 8 -40 q2 16 10 22 q-2 -20 12 -30 q4 18 12 24 q0 -14 8 -20 q10 14 4 34 q-6 22 -22 30 q-22 6 -32 -20 Z" fill="#ff9a2a"/>
+        <path d="M1220 392 q-2 -16 8 -24 q6 10 12 12 q-2 -12 8 -18 q6 12 2 24 q-6 12 -18 12 q-8 0 -12 -6 Z" fill="#ffd97a"/>
+        <rect x="1172" y="228" width="116" height="14" rx="4" fill="#8a6a35"/>
+      </g>
+      <!-- cat asleep on the rug -->
+      <g>
+        <ellipse cx="700" cy="462" rx="42" ry="14" fill="#3a3a3a"/>
+        <circle cx="668" cy="456" r="13" fill="#3a3a3a"/>
+        <path d="M660 446 l4 -10 6 8 Z M674 446 l4 -10 6 8 Z" fill="#3a3a3a"/>
+        <path d="M700 462 q30 -8 52 4" stroke="#3a3a3a" stroke-width="6" fill="none" stroke-linecap="round"/>
+      </g>
+    </svg>
+
+    <!-- Mira, the keeper's granddaughter -->
+    <svg id="mira" viewBox="0 0 120 230" aria-hidden="true">
+      <ellipse cx="60" cy="222" rx="34" ry="7" fill="#000" opacity=".25"/>
+      <path d="M42 218 L46 170 L74 170 L78 218 Z" fill="#7a2e2e"/>
+      <path d="M46 170 L38 118 L52 112 L56 150 L64 150 L68 112 L82 118 L74 170 Z" fill="#7a2e2e"/>
+      <circle cx="60" cy="92" r="24" fill="#f0c49a"/>
+      <path d="M36 92 q0 -34 24 -34 q24 0 24 34 q-2 -18 -12 -22 q-4 8 -12 8 q-14 2 -18 12 q-4 4 -6 2 Z" fill="#5a3a1a"/>
+      <path d="M36 92 q-4 26 4 44 l6 -30 Z M84 92 q4 26 -4 44 l-6 -30 Z" fill="#5a3a1a"/>
+      <circle cx="51" cy="90" r="3" fill="#2e2110"/><circle cx="69" cy="90" r="3" fill="#2e2110"/>
+      <path d="M54 102 q6 5 12 0" stroke="#8a4a2a" stroke-width="2" fill="none"/>
+      <circle cx="46" cy="100" r="4" fill="#e88a7a" opacity=".6"/><circle cx="74" cy="100" r="4" fill="#e88a7a" opacity=".6"/>
+      <path d="M52 118 L60 132 L68 118 Z" fill="#f7ecd0"/>
+      <path d="M40 218 L36 228 M80 218 L84 228" stroke="#3a2a16" stroke-width="5" stroke-linecap="round"/>
+    </svg>
+    <div id="miraTalk" role="status"></div>
+
+    <!-- hotspots: 3 required + the lighthouse goal -->
+    <button class="hotspot" id="hsDesk" type="button" style="left:360px; top:296px; width:64px; height:64px;" aria-label="Old desk — press 1">
+      <span class="ring"></span><span class="tag">The old desk</span><span class="key-hint">press 1</span>
+    </button>
+    <button class="hotspot" id="hsShelf" type="button" style="left:140px; top:190px; width:64px; height:64px;" aria-label="Bookshelf — press 2">
+      <span class="ring"></span><span class="tag">The bookshelf</span><span class="key-hint">press 2</span>
+    </button>
+    <button class="hotspot" id="hsMira" type="button" style="left:970px; top:240px; width:64px; height:64px;" aria-label="Talk to Mira — press 3">
+      <span class="ring"></span><span class="tag">Talk to Mira</span><span class="key-hint">press 3</span>
+    </button>
+    <button class="hotspot" id="hsLamp" type="button" style="left:958px; top:118px; width:104px; height:104px;" aria-label="The lighthouse — press 4">
+      <span class="ring"></span><span class="tag">The lighthouse</span><span class="key-hint">press 4</span>
+    </button>
+
+    <div id="titleCard">
+      <h2>The Lighthouse Keeper&rsquo;s Last Letter</h2>
+      <p>Grandfather&rsquo;s lamp is dark, and the ships are coming in. Click the glowing spots to search the cottage.</p>
+      <button id="btnStart" type="button">Begin the search</button>
+    </div>
+
+    <div id="winCard" role="dialog" aria-label="You win">
+      <div class="box">
+        <h2>&#10024; The Light Is Back On! &#10024;</h2>
+        <p>Mira winds the lamp with the brass key, reads the channel from the torn chart, and the beam sweeps out over the reef. The ships turn for home &mdash; and Grandfather&rsquo;s last letter is finally delivered.</p>
+        <p class="stats" id="winStats"></p>
+        <button id="btnAgain" type="button">Play again</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="dialogue">
+    <div id="portrait" aria-hidden="true">
+      <svg width="40" height="40" viewBox="0 0 40 40"><circle cx="20" cy="16" r="10" fill="#f0c49a"/><path d="M8 16 q0 -12 12 -12 q12 0 12 12 q-2 -7 -6 -8 q-2 3 -6 3 q-6 1 -9 4 Z" fill="#5a3a1a"/><path d="M8 40 q4 -12 12 -12 q8 0 12 12 Z" fill="#7a2e2e"/></svg>
+    </div>
+    <div><div id="speaker">Mira</div><div id="line">Grandfather&rsquo;s lamp is dark, and the ships are coming in tonight&hellip;</div></div>
+    <div id="nextHint">Click a glowing spot &mdash; or press 1, 2, 3, 4.</div>
+  </div>
+
+  <div id="inventory">
+    <span class="label">Inventory</span>
+    <div class="slot" id="slotKey"><span>empty pocket</span></div>
+    <div class="slot" id="slotChart"><span>empty pocket</span></div>
+    <div id="objective">Goal: find the <b>brass key</b> and the <b>torn chart</b>, then light the lighthouse.</div>
+  </div>
+
+  <p id="status" role="status" aria-live="polite"></p>
+</div>
+
+<script>
+'use strict';
+/* The Lighthouse Keeper's Last Letter — a tiny original point-and-click mystery.
+   One painted room, three hotspots to search, two objects to find, one lamp to light.
+   No network requests, no external files: all art is inline SVG/CSS in this file.
+   ?shot=start|play|dialogue|win stages a scene for screenshots (see shots.js in the kit
+   pattern); ?seed is accepted and ignored — the cottage has no randomness. */
+const $ = (id) => document.getElementById(id);
+const stage = $('stage'), scene = $('scene');
+const lineEl = $('line'), speakerEl = $('speaker'), statusEl = $('status');
+const miraTalk = $('miraTalk'), winCard = $('winCard'), titleCard = $('titleCard');
+
+/* ---- fit the 1280x720 stage into any window without overflow ---- */
+function fit() {
+  const s = Math.min(window.innerWidth / 1280, window.innerHeight / 720);
+  stage.style.transform = 'scale(' + s + ')';
+}
+window.addEventListener('resize', fit); fit();
+
+/* ---- paint the bookshelf deterministically ---- */
+(function paintBooks() {
+  const colors = ['#a34a3a', '#c98a4a', '#5a7a4a', '#4a6a8a', '#8a5a7a', '#c9b458'];
+  const rows = [[78, 80], [166, 90], [256, 80]];
+  let i = 0, html = '';
+  for (const [y] of rows) {
+    let x = 70;
+    while (x < 252) {
+      const w = 12 + ((i * 7) % 14);
+      html += '<rect x="' + x + '" y="' + (y + 18) + '" width="' + w + '" height="62" fill="' + colors[i % colors.length] + '" stroke="#2e2110" stroke-width="1"/>';
+      x += w + 3; i++;
+    }
+  }
+  $('shelfBooks').innerHTML = html;
+})();
+
+/* ---- tiny sounds, generated, no files ---- */
+let audio = null, soundOn = true;
+function blip(freq, dur) {
+  if (!soundOn) return;
+  try {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    const o = audio.createOscillator(), g = audio.createGain();
+    o.type = 'sine'; o.frequency.value = freq;
+    g.gain.setValueAtTime(0.08, audio.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + dur);
+    o.connect(g); g.connect(audio.destination); o.start(); o.stop(audio.currentTime + dur);
+  } catch (e) { /* sound is decoration; a silent room still plays */ }
+}
+
+/* ---- state ---- */
+const KEY_SVG = '<svg width="30" height="30" viewBox="0 0 30 30"><circle cx="10" cy="15" r="7" fill="none" stroke="#ffd97a" stroke-width="3"/><path d="M16 15 h11 M23 15 v5 M27 15 v4" stroke="#ffd97a" stroke-width="3" fill="none"/></svg>';
+const CHART_SVG = '<svg width="30" height="30" viewBox="0 0 30 30"><rect x="4" y="4" width="22" height="22" rx="2" fill="#f7ecd0" stroke="#8a6a35" stroke-width="2"/><path d="M8 20 q6 -8 12 -2 q4 4 6 -2" stroke="#7a2e2e" stroke-width="2" fill="none"/><circle cx="12" cy="12" r="2.5" fill="#7a2e2e"/><path d="M20 8 l3 3 -3 3" stroke="#274b6d" stroke-width="2" fill="none"/></svg>';
+let S;
+function freshState() { return { key: false, chart: false, talked: false, lit: false, clicks: 0, startedAt: Date.now(), wonAt: 0, started: false }; }
+S = freshState();
+
+function say(speaker, line, miraBubble) {
+  speakerEl.textContent = speaker; lineEl.textContent = line;
+  statusEl.textContent = speaker + ': ' + line;
+  if (miraBubble) { miraTalk.textContent = miraBubble; miraTalk.classList.add('show'); }
+  else miraTalk.classList.remove('show');
+}
+function render() {
+  $('statClicks').textContent = 'Clicks: ' + S.clicks;
+  $('slotKey').className = 'slot' + (S.key ? ' filled' : '');
+  $('slotKey').innerHTML = S.key
+    ? KEY_SVG + '<span><span class="iname">Brass Key</span><br><span class="idesc">winds the lamp</span></span>'
+    : '<span>empty pocket</span>';
+  $('slotChart').className = 'slot' + (S.chart ? ' filled' : '');
+  $('slotChart').innerHTML = S.chart
+    ? CHART_SVG + '<span><span class="iname">Torn Chart</span><br><span class="idesc">the safe channel</span></span>'
+    : '<span>empty pocket</span>';
+  $('hsDesk').classList.toggle('done', S.key);
+  $('hsShelf').classList.toggle('done', S.chart);
+  $('hsLamp').classList.toggle('ready', S.key && S.chart && !S.lit);
+  $('objective').innerHTML = S.lit
+    ? 'The beam is lit — <b>the ships are safe.</b>'
+    : (S.key && S.chart)
+      ? 'You have both! Now light the <b>lighthouse</b> by the window.'
+      : 'Goal: find the <b>brass key</b> and the <b>torn chart</b>, then light the lighthouse.';
+}
+let timerId = null;
+function tick() {
+  const s = Math.floor((Date.now() - S.startedAt) / 1000);
+  $('statTime').textContent = 'Time: ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+}
+function startTimer() { if (!timerId) timerId = setInterval(tick, 500); }
+
+/* ---- the four interactions (the real rules; shots reuse these) ---- */
+function actDesk(quiet) {
+  S.clicks++;
+  if (!S.key) {
+    S.key = true;
+    say('Mira', 'The drawer sticks… but look — a brass key! Grandfather wound the lamp with this every night.', 'A key! It must wind the lamp.');
+    if (!quiet) blip(660, 0.18);
+  } else {
+    say('Mira', 'The drawer is empty now — just dust and old stamps.', null);
+    if (!quiet) blip(330, 0.1);
+  }
+  render();
+}
+function actShelf(quiet) {
+  S.clicks++;
+  if (!S.chart) {
+    S.chart = true;
+    say('Mira', 'A torn chart of the reef, tucked behind the novels… Grandfather marked the safe channel in red ink.', 'The chart! The safe channel is marked in red.');
+    if (!quiet) blip(660, 0.18);
+  } else {
+    say('Mira', 'Salt-warped novels. Nothing else is hidden here.', null);
+    if (!quiet) blip(330, 0.1);
+  }
+  render();
+}
+function actMira(quiet) {
+  S.clicks++;
+  S.talked = true;
+  if (S.key && S.chart) {
+    say('Mira', 'You found them both — the key and the chart! Now turn the key in the lighthouse lamp, by the window!', 'Both! Now light the lamp!');
+  } else if (S.key || S.chart) {
+    say('Mira', 'One more thing to find. The lamp needs its key, and the ships need the safe channel on the chart.', 'Nearly there — one more to find.');
+  } else {
+    say('Mira', 'The lamp is dark, and the ships are coming in. Grandfather’s key winds it — and his chart shows the channel. Will you help me find them?', 'Please — help me find the key and the chart.');
+  }
+  if (!quiet) blip(520, 0.15);
+  render();
+}
+function actLamp(quiet) {
+  S.clicks++;
+  if (S.lit) { render(); return; }
+  if (!(S.key && S.chart)) {
+    say('Mira', 'The lamp is cold and dark. It needs winding — and I should know which channel to light. Find the key and the chart first.', 'Too soon — I need the key and the chart first.');
+    if (!quiet) blip(220, 0.15);
+    render(); return;
+  }
+  S.lit = true; S.wonAt = Date.now();
+  scene.classList.add('lit');
+  say('Mira', 'It’s lit! The beam is sweeping the reef — the ships can see the channel now!', 'It’s lit! Look at the beam!');
+  if (!quiet) { blip(523, 0.15); setTimeout(() => blip(659, 0.15), 140); setTimeout(() => blip(784, 0.3), 280); }
+  render();
+  setTimeout(() => {
+    const secs = Math.max(1, Math.round((S.wonAt - S.startedAt) / 1000));
+    let best = 0; try { best = parseInt(localStorage.getItem('lighthouse-best-secs') || '0', 10) || 0; } catch (e) {}
+    if (!best || secs < best) { try { localStorage.setItem('lighthouse-best-secs', String(secs)); } catch (e) {} best = secs; }
+    $('winStats').textContent = 'Solved in ' + S.clicks + ' clicks and ' + secs + (secs === 1 ? ' second' : ' seconds') + ' · Best: ' + best + 's';
+    winCard.classList.add('show');
+    $('btnAgain').focus();
+  }, quiet ? 0 : 900);
+}
+function reset() {
+  S = freshState(); S.started = true;
+  scene.classList.remove('lit'); winCard.classList.remove('show');
+  titleCard.classList.add('hidden');
+  say('Mira', 'Grandfather’s lamp is dark, and the ships are coming in tonight…', null);
+  $('statTime').textContent = 'Time: 0:00'; render(); startTimer();
+}
+
+/* ---- wiring ---- */
+$('hsDesk').addEventListener('click', () => actDesk(false));
+$('hsShelf').addEventListener('click', () => actShelf(false));
+$('hsMira').addEventListener('click', () => actMira(false));
+$('hsLamp').addEventListener('click', () => actLamp(false));
+$('btnStart').addEventListener('click', () => { titleCard.classList.add('hidden'); S.started = true; startTimer(); blip(523, 0.12); });
+$('btnAgain').addEventListener('click', reset);
+$('btnRestart').addEventListener('click', reset);
+$('btnSound').addEventListener('click', () => {
+  soundOn = !soundOn;
+  $('btnSound').innerHTML = soundOn ? '&#128266; Sound on' : '&#128263; Sound off';
+  $('btnSound').setAttribute('aria-pressed', String(soundOn));
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === '1') actDesk(false);
+  else if (e.key === '2') actShelf(false);
+  else if (e.key === '3') actMira(false);
+  else if (e.key === '4') actLamp(false);
+  else if (e.key === 'r' || e.key === 'R') reset();
+});
+render();
+
+/* ---- screenshot staging: real rules, deterministic scenes ---- */
+function stageShot(name) {
+  titleCard.classList.add('hidden'); S.started = true; startTimer();
+  if (name === 'play') {
+    actDesk(true); actShelf(true); actMira(true);
+    say('Mira', 'You found them both — the key and the chart! Now turn the key in the lighthouse lamp, by the window!', 'Both! Now light the lamp!');
+  } else if (name === 'dialogue') {
+    actDesk(true); actMira(true);
+    say('Mira', 'One more thing to find. The lamp needs its key, and the ships need the safe channel on the chart.', 'Nearly there — one more to find.');
+  } else if (name === 'win') {
+    /* stage the clock as a real 47-second playthrough, then play the real rules */
+    try { localStorage.removeItem('lighthouse-best-secs'); } catch (e) {}
+    S.startedAt = Date.now() - 47000;
+    actDesk(true); actShelf(true); actLamp(true);
+    winCard.classList.add('show');
+  } else { /* start: fresh cottage, intro line, title card visible */
+    titleCard.classList.remove('hidden');
+    say('Mira', 'Grandfather’s lamp is dark, and the ships are coming in tonight…', null);
+  }
+  render(); tick();
+  let painted = 0;
+  (function paint() {
+    painted++;
+    if (painted < 2) requestAnimationFrame(paint); else window.__shotReady = true;
+  })();
+}
+const params = new URLSearchParams(window.location.search);
+const shot = params.get('shot');
+if (shot) stageShot(shot);
+
+/* test hook: lets an automated playthrough drive the same handlers a player uses */
+window.__game = { get state() { return S; }, actDesk, actShelf, actMira, actLamp, reset, stageShot };
+</script>
+</body>
+</html>
